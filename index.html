@@ -56,8 +56,40 @@
       box-shadow: 0 2px 12px rgba(0,0,0,.10);
       border: 1px solid rgba(0,0,0,.06);
     }
+
+    .guide-layer {
+      position:absolute;
+      inset:0;
+      z-index:1;
+      pointer-events:none;
+      opacity:0;
+      transition:opacity .12s ease;
+    }
+    .guide-layer.visible { opacity:1; }
+    .guide-line {
+      position:absolute;
+      left:50%;
+      top:50%;
+      width:50%;
+      height:0;
+      border-top:2px dashed rgba(50,65,85,.42);
+      transform-origin:left center;
+    }
+    .sector-label {
+      position:absolute;
+      transform:translate(-50%,-50%);
+      font-weight:800;
+      font-size:13px;
+      color:rgba(35,50,70,.76);
+      background:rgba(255,255,255,.72);
+      border-radius:8px;
+      padding:2px 5px;
+      white-space:nowrap;
+    }
+
     .compass-label {
       position:absolute;
+      z-index:2;
       font-weight:700;
       color:#667;
       font-size:35px;
@@ -68,6 +100,7 @@
     .n { transform:translate(-50%, -50%); }
     .airport, .plane {
       position:absolute;
+      z-index:3;
       transform: translate(-50%, -50%);
       display:flex;
       align-items:center;
@@ -152,6 +185,7 @@
     </section>
 
     <section class="field" id="field" aria-label="方位問題">
+      <div class="guide-layer" id="guideLayer" aria-hidden="true"></div>
       <div class="compass-label n" id="northLabel">N</div>
       <div class="airport" title="飛行場">🛬</div>
       <div class="plane" id="plane" title="飛行機">✈️</div>
@@ -167,7 +201,7 @@
       <button class="secondary" id="resetBtn">成績をリセット</button>
     </section>
 
-    <div class="hint">北（N）の位置は問題ごとにランダムに変わります。そのNを基準に自機の方位を判断してください。画面ボタンのほか、N / E / S / W キー（斜めは2文字連続入力）、またはテンキー（7=NW・8=N・9=NE・4=W・6=E・1=SW・2=S・3=SE）でも回答できます。回答後は Enter または Space で次の問題へ進めます。誤答時は必ず正解を表示します。問題表示から回答入力までの時間を計測し、平均回答時間を表示します。</div>
+    <div class="hint">北（N）の位置は問題ごとにランダムに変わります。回答後には、そのNを基準に回転した8方位の境界線と方位ラベルを表示します。そのNを基準に自機の方位を判断してください。画面ボタンのほか、N / E / S / W キー（斜めは2文字連続入力）、またはテンキー（7=NW・8=N・9=NE・4=W・6=E・1=SW・2=S・3=SE）でも回答できます。回答後は Enter または Space で次の問題へ進めます。誤答時は必ず正解を表示します。問題表示から回答入力までの時間を計測し、平均回答時間を表示します。</div>
   </main>
 
   <script>
@@ -183,6 +217,7 @@
     ];
 
     const plane = document.getElementById('plane');
+    const guideLayer = document.getElementById('guideLayer');
     const northLabel = document.getElementById('northLabel');
     const feedback = document.getElementById('feedback');
     const answers = document.getElementById('answers');
@@ -194,6 +229,7 @@
     const resetBtn = document.getElementById('resetBtn');
 
     let current = null;
+    let currentNorthScreenBearing = 0;
     let answered = false;
     let pendingCardinal = null;
     let pendingCardinalTimer = null;
@@ -202,6 +238,35 @@
     if (typeof stats.totalResponseMs !== 'number') stats.totalResponseMs = 0;
     if (typeof stats.timedQuestions !== 'number') stats.timedQuestions = 0;
     let questionStartedAt = performance.now();
+
+
+    function buildGuides(northScreenBearing) {
+      guideLayer.innerHTML = '';
+
+      // Level 3では、その問題のNを基準に境界線も一緒に回転させる。
+      // screen bearing: 画面上=0°、右=90°の時計回り。
+      for (let i = 0; i < 8; i++) {
+        const boundaryBearing = northScreenBearing + 22.5 + i * 45;
+        const cssAngle = boundaryBearing - 90;
+        const line = document.createElement('div');
+        line.className = 'guide-line';
+        line.style.transform = `rotate(${cssAngle}deg)`;
+        guideLayer.appendChild(line);
+      }
+
+      const bearingOffsets = { N:0, NE:45, E:90, SE:135, S:180, SW:225, W:270, NW:315 };
+      Object.entries(bearingOffsets).forEach(([key, offset]) => {
+        const bearing = northScreenBearing + offset;
+        const rad = bearing * Math.PI / 180;
+        const r = 40;
+        const label = document.createElement('div');
+        label.className = 'sector-label';
+        label.textContent = key;
+        label.style.left = `${50 + Math.sin(rad) * r}%`;
+        label.style.top = `${50 - Math.cos(rad) * r}%`;
+        guideLayer.appendChild(label);
+      });
+    }
 
     function saveStats() {
       localStorage.setItem('bearingGameStatsLevel3', JSON.stringify(stats));
@@ -227,6 +292,7 @@
     function newQuestion() {
       clearPendingCardinal();
       answered = false;
+      guideLayer.classList.remove('visible');
       feedback.textContent = '';
       feedback.className = 'feedback';
       setButtonsDisabled(false);
@@ -236,6 +302,8 @@
       // Level 3: 北（N）の画面上の向きを毎問ランダムに回転させる。
       // northScreenBearing は「画面上の真上=0°、右=90°」の時計回り角度。
       const northScreenBearing = Math.random() * 360;
+      currentNorthScreenBearing = northScreenBearing;
+      buildGuides(currentNorthScreenBearing);
       const northRad = northScreenBearing * Math.PI / 180;
       const northRadius = 43;
       northLabel.style.left = `${50 + Math.sin(northRad) * northRadius}%`;
@@ -276,6 +344,7 @@
         feedback.className = 'feedback wrong';
       }
 
+      guideLayer.classList.add('visible');
       saveStats();
       renderStats();
       setButtonsDisabled(true);
@@ -375,6 +444,7 @@
     nextBtn.addEventListener('click', newQuestion);
     resetBtn.addEventListener('click', () => {
       stats = { questions: 0, correct: 0, totalResponseMs: 0, timedQuestions: 0 };
+      guideLayer.classList.add('visible');
       saveStats();
       renderStats();
       newQuestion();
