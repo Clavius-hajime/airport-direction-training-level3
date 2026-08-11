@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="8方位 Level 3" />
   <link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <title>飛行場 8方位トレーニング Level 3</title>
   <style>
     :root {
@@ -108,15 +109,8 @@
       user-select:none;
       pointer-events:none;
     }
-    .airport {
-      left:50%; top:50%;
-      width:74px; height:74px;
-      border-radius:50%;
-      background:#fff;
-      border:3px solid #333;
-      font-size:34px;
-      box-shadow:0 2px 8px rgba(0,0,0,.15);
-    }
+    .airport { left:50%; top:50%; width:78px; height:78px; border-radius:50%; background:transparent; border:none; box-shadow:0 2px 9px rgba(0,0,0,.16); overflow:hidden; }
+    .airport img { width:100%; height:100%; display:block; object-fit:contain; }
     .plane {
       width:54px; height:54px;
       border-radius:50%;
@@ -187,7 +181,7 @@
     <section class="field" id="field" aria-label="方位問題">
       <div class="guide-layer" id="guideLayer" aria-hidden="true"></div>
       <div class="compass-label n" id="northLabel">N</div>
-      <div class="airport" title="飛行場">🛬</div>
+      <div class="airport" title="飛行場"><img src="airport-icon.png" alt="滑走路と管制塔"></div>
       <div class="plane" id="plane" title="飛行機">✈️</div>
     </section>
 

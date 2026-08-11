@@ -1,5 +1,5 @@
-const CACHE = 'bearing-game-level3-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest'];
+const CACHE = 'airport-direction-training-level3-v4';
+const ASSETS = ['./', './index.html', './manifest.webmanifest' , './airport-icon.png', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
   self.skipWaiting();
