@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="8方位 Level 3" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>飛行場 8方位トレーニング Level 3</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #111;
+      background: #f5f5f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: min(100%, 520px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 14px 0 24px;
+    }
+    h1 { font-size: 24px; margin: 4px 0 0; text-align: center; }
+    .level { text-align:center; font-size:14px; font-weight:700; color:#555; margin-top:-8px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .stat {
+      background: #fff;
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .stat strong { display:block; font-size: 20px; }
+    .stat span { font-size: 12px; color:#666; }
+    .field {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(#eaf4ff, #eef7ee);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,.10);
+      border: 1px solid rgba(0,0,0,.06);
+    }
+    .compass-label {
+      position:absolute;
+      font-weight:700;
+      color:#667;
+      font-size:35px;
+      line-height:1;
+      user-select:none;
+      pointer-events:none;
+    }
+    .n { transform:translate(-50%, -50%); }
+    .airport, .plane {
+      position:absolute;
+      transform: translate(-50%, -50%);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      user-select:none;
+      pointer-events:none;
+    }
+    .airport {
+      left:50%; top:50%;
+      width:74px; height:74px;
+      border-radius:50%;
+      background:#fff;
+      border:3px solid #333;
+      font-size:34px;
+      box-shadow:0 2px 8px rgba(0,0,0,.15);
+    }
+    .plane {
+      width:54px; height:54px;
+      border-radius:50%;
+      background:#fff;
+      border:2px solid #2f5f9f;
+      font-size:28px;
+      box-shadow:0 2px 8px rgba(0,0,0,.12);
+      transition:left .18s ease, top .18s ease;
+    }
+    .prompt {
+      text-align:center;
+      font-size:18px;
+      font-weight:700;
+      min-height:28px;
+    }
+    .feedback {
+      min-height:28px;
+      text-align:center;
+      font-size:17px;
+      font-weight:700;
+    }
+    .answers {
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+    }
+    button {
+      appearance:none;
+      border:none;
+      border-radius:14px;
+      background:#fff;
+      color:#111;
+      font-size:18px;
+      font-weight:700;
+      min-height:56px;
+      box-shadow:0 1px 5px rgba(0,0,0,.10);
+      touch-action:manipulation;
+    }
+    button:active { transform:scale(.98); }
+    button:disabled { opacity:.55; }
+    .controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .secondary { font-size:15px; min-height:48px; background:#e9e9ee; }
+    .correct { color:#147a32; }
+    .wrong { color:#b3261e; }
+    .hint {
+      font-size:12px;
+      color:#666;
+      text-align:center;
+      line-height:1.4;
+    }
+    @media (max-width: 390px) {
+      .answers { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>飛行場 8方位トレーニング</h1>
+    <div class="level">LEVEL 3 — ランダムな北を基準に判定</div>
+
+    <section class="stats" aria-label="成績">
+      <div class="stat"><strong id="questions">0</strong><span>問題数</span></div>
+      <div class="stat"><strong id="correct">0</strong><span>正解数</span></div>
+      <div class="stat"><strong id="accuracy">0%</strong><span>正答率</span></div>
+      <div class="stat"><strong id="avgTime">—</strong><span>平均回答時間</span></div>
+    </section>
+
+    <section class="field" id="field" aria-label="方位問題">
+      <div class="compass-label n" id="northLabel">N</div>
+      <div class="airport" title="飛行場">🛬</div>
+      <div class="plane" id="plane" title="飛行機">✈️</div>
+    </section>
+
+    <div class="prompt">自機は飛行場のどの方位？</div>
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+
+    <section class="answers" id="answers"></section>
+
+    <section class="controls">
+      <button class="secondary" id="nextBtn">次の問題</button>
+      <button class="secondary" id="resetBtn">成績をリセット</button>
+    </section>
+
+    <div class="hint">北（N）の位置は問題ごとにランダムに変わります。そのNを基準に自機の方位を判断してください。画面ボタンのほか、N / E / S / W キー（斜めは2文字連続入力）、またはテンキー（7=NW・8=N・9=NE・4=W・6=E・1=SW・2=S・3=SE）でも回答できます。回答後は Enter または Space で次の問題へ進めます。誤答時は必ず正解を表示します。問題表示から回答入力までの時間を計測し、平均回答時間を表示します。</div>
+  </main>
+
+  <script>
+    const directions = [
+      { key: 'N',  angle: -90 },
+      { key: 'NE', angle: -45 },
+      { key: 'E',  angle: 0 },
+      { key: 'SE', angle: 45 },
+      { key: 'S',  angle: 90 },
+      { key: 'SW', angle: 135 },
+      { key: 'W',  angle: 180 },
+      { key: 'NW', angle: 225 },
+    ];
+
+    const plane = document.getElementById('plane');
+    const northLabel = document.getElementById('northLabel');
+    const feedback = document.getElementById('feedback');
+    const answers = document.getElementById('answers');
+    const questionsEl = document.getElementById('questions');
+    const correctEl = document.getElementById('correct');
+    const accuracyEl = document.getElementById('accuracy');
+    const avgTimeEl = document.getElementById('avgTime');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let current = null;
+    let answered = false;
+    let pendingCardinal = null;
+    let pendingCardinalTimer = null;
+    const CARDINAL_COMBO_DELAY = 500;
+    let stats = JSON.parse(localStorage.getItem('bearingGameStatsLevel3') || '{"questions":0,"correct":0}');
+    if (typeof stats.totalResponseMs !== 'number') stats.totalResponseMs = 0;
+    if (typeof stats.timedQuestions !== 'number') stats.timedQuestions = 0;
+    let questionStartedAt = performance.now();
+
+    function saveStats() {
+      localStorage.setItem('bearingGameStatsLevel3', JSON.stringify(stats));
+    }
+
+    function renderStats() {
+      questionsEl.textContent = stats.questions;
+      correctEl.textContent = stats.correct;
+      accuracyEl.textContent = stats.questions ? Math.round(stats.correct / stats.questions * 100) + '%' : '0%';
+      avgTimeEl.textContent = stats.timedQuestions ? (stats.totalResponseMs / stats.timedQuestions / 1000).toFixed(2) + '秒' : '—';
+    }
+
+    function setButtonsDisabled(disabled) {
+      [...answers.querySelectorAll('button')].forEach(b => b.disabled = disabled);
+    }
+
+    function clearPendingCardinal() {
+      if (pendingCardinalTimer) clearTimeout(pendingCardinalTimer);
+      pendingCardinalTimer = null;
+      pendingCardinal = null;
+    }
+
+    function newQuestion() {
+      clearPendingCardinal();
+      answered = false;
+      feedback.textContent = '';
+      feedback.className = 'feedback';
+      setButtonsDisabled(false);
+
+      current = directions[Math.floor(Math.random() * directions.length)];
+
+      // Level 3: 北（N）の画面上の向きを毎問ランダムに回転させる。
+      // northScreenBearing は「画面上の真上=0°、右=90°」の時計回り角度。
+      const northScreenBearing = Math.random() * 360;
+      const northRad = northScreenBearing * Math.PI / 180;
+      const northRadius = 43;
+      northLabel.style.left = `${50 + Math.sin(northRad) * northRadius}%`;
+      northLabel.style.top = `${50 - Math.cos(northRad) * northRadius}%`;
+      northLabel.style.transform = 'translate(-50%, -50%)';
+
+      // 正解方位の中心から最大±20°ずらす。
+      // 8方位の境界（±22.5°）は越えないので答えは常に一意。
+      const bearingOffsets = { N:0, NE:45, E:90, SE:135, S:180, SW:225, W:270, NW:315 };
+      const jitter = (Math.random() - 0.5) * 40;
+      const screenBearing = northScreenBearing + bearingOffsets[current.key] + jitter;
+      const angle = screenBearing * Math.PI / 180;
+      const radius = 27 + Math.random() * 10;
+      const x = 50 + Math.sin(angle) * radius;
+      const y = 50 - Math.cos(angle) * radius;
+
+      plane.style.left = `${x}%`;
+      plane.style.top = `${y}%`;
+      plane.style.transform = `translate(-50%, -50%) rotate(${screenBearing}deg)`;
+      questionStartedAt = performance.now();
+    }
+
+    function answer(key, answeredAt = performance.now()) {
+      clearPendingCardinal();
+      if (answered) return;
+      answered = true;
+      const responseMs = Math.max(0, answeredAt - questionStartedAt);
+      stats.questions += 1;
+      stats.totalResponseMs += responseMs;
+      stats.timedQuestions += 1;
+
+      if (key === current.key) {
+        stats.correct += 1;
+        feedback.textContent = `正解！ ${current.key}（${(responseMs / 1000).toFixed(2)}秒）`;
+        feedback.className = 'feedback correct';
+      } else {
+        feedback.textContent = `不正解。正解は ${current.key} です。（${(responseMs / 1000).toFixed(2)}秒）`;
+        feedback.className = 'feedback wrong';
+      }
+
+      saveStats();
+      renderStats();
+      setButtonsDisabled(true);
+    }
+
+    directions.forEach(d => {
+      const btn = document.createElement('button');
+      btn.textContent = d.key;
+      btn.addEventListener('click', () => answer(d.key));
+      answers.appendChild(btn);
+    });
+
+
+
+    // キーボード回答:
+    // N / E / S / W は約0.50秒だけ入力待ちし、2文字の組み合わせにも対応。
+    // 例: N→W または W→N = NW、S→E または E→S = SE。
+    // 単独入力なら待ち時間後に N / E / S / W として確定する。
+    // 数字キー / テンキーは一発回答。
+    const instantKeyMap = {
+      Numpad7: 'NW', Numpad8: 'N', Numpad9: 'NE',
+      Numpad4: 'W',                  Numpad6: 'E',
+      Numpad1: 'SW', Numpad2: 'S', Numpad3: 'SE',
+      Digit7: 'NW', Digit8: 'N', Digit9: 'NE',
+      Digit4: 'W',                Digit6: 'E',
+      Digit1: 'SW', Digit2: 'S', Digit3: 'SE'
+    };
+
+    const cardinalKeyMap = { KeyN: 'N', KeyE: 'E', KeyS: 'S', KeyW: 'W' };
+    const diagonalMap = {
+      NE: 'NE', EN: 'NE',
+      NW: 'NW', WN: 'NW',
+      SE: 'SE', ES: 'SE',
+      SW: 'SW', WS: 'SW'
+    };
+
+    function handleCardinalKey(direction, pressedAt = performance.now()) {
+      if (answered) return;
+
+      if (!pendingCardinal) {
+        pendingCardinal = direction;
+        pendingCardinalTimer = setTimeout(() => {
+          const single = pendingCardinal;
+          pendingCardinal = null;
+          pendingCardinalTimer = null;
+          if (single) answer(single, pressedAt);
+        }, CARDINAL_COMBO_DELAY);
+        return;
+      }
+
+      const first = pendingCardinal;
+      clearPendingCardinal();
+      const diagonal = diagonalMap[first + direction];
+
+      if (diagonal) {
+        answer(diagonal, pressedAt);
+      } else if (first === direction) {
+        answer(direction, pressedAt);
+      } else {
+        // N→S / E→W など斜めにならない組み合わせでは、
+        // 2文字目を新しい単独入力として扱う。
+        pendingCardinal = direction;
+        pendingCardinalTimer = setTimeout(() => {
+          const single = pendingCardinal;
+          pendingCardinal = null;
+          pendingCardinalTimer = null;
+          if (single) answer(single, pressedAt);
+        }, CARDINAL_COMBO_DELAY);
+      }
+    }
+
+    document.addEventListener('keydown', event => {
+      if (event.repeat) return;
+
+      // 回答後は Enter / Space で次の問題へ進む。
+      // 回答前は誤操作防止のため何もしない。
+      if (answered && (event.code === 'Enter' || event.code === 'Space')) {
+        event.preventDefault();
+        newQuestion();
+        return;
+      }
+
+      const instantDirection = instantKeyMap[event.code];
+      if (instantDirection) {
+        event.preventDefault();
+        answer(instantDirection, performance.now());
+        return;
+      }
+
+      const cardinalDirection = cardinalKeyMap[event.code];
+      if (cardinalDirection) {
+        event.preventDefault();
+        handleCardinalKey(cardinalDirection, performance.now());
+      }
+    });
+
+    nextBtn.addEventListener('click', newQuestion);
+    resetBtn.addEventListener('click', () => {
+      stats = { questions: 0, correct: 0, totalResponseMs: 0, timedQuestions: 0 };
+      saveStats();
+      renderStats();
+      newQuestion();
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+    }
+
+    renderStats();
+    newQuestion();
+  </script>
+</body>
+</html>
